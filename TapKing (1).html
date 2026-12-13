@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#111027">
+<title>TapKing</title>
+<style>
+:root{color-scheme:dark;--bg:#111027;--panel:#201d42;--gold:#ffd45a;--purple:#8b68ff;--muted:#b8b3d5}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:radial-gradient(circle at 50% 0,#34256d 0,#171432 42%,#0d0c1d 100%);padding:22px 16px 32px}
+main{max-width:460px;margin:auto}
+header{text-align:center;margin:8px 0 20px}
+h1{margin:0;font-size:34px;letter-spacing:2px}
+h1 span{color:var(--gold)}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.balance{background:linear-gradient(135deg,#292451,#1c1939);border:1px solid #51458c;border-radius:20px;padding:18px;text-align:center;box-shadow:0 12px 35px #0005}
+.label{font-size:13px;color:var(--muted)}
+.amount{font-size:36px;font-weight:800;color:var(--gold);margin:3px 0}
+.stats{display:flex;justify-content:center;gap:18px;color:#ddd8f4;font-size:13px}
+.tap-area{display:grid;place-items:center;padding:26px 0 18px}
+.tap{width:220px;height:220px;border-radius:50%;border:5px solid #ffe28a;background:radial-gradient(circle at 35% 28%,#fff1a8,#ffbf36 45%,#d87812 100%);box-shadow:0 0 0 12px #ffc94a18,0 14px 35px #0008,inset 0 5px 12px #fff8;color:#633400;font-size:76px;font-weight:900;cursor:pointer;touch-action:manipulation;transition:transform .08s}
+.tap:active{transform:scale(.94)}
+.hint{color:var(--muted);font-size:13px;margin-top:14px}
+.panel{background:#201d42dd;border:1px solid #40386e;border-radius:18px;padding:16px;margin-top:14px}
+.panel h2{font-size:17px;margin:0 0 12px}
+.energy-row{display:flex;justify-content:space-between;font-size:13px;color:#ddd8f4;margin-bottom:8px}
+.bar{height:10px;background:#100e25;border-radius:20px;overflow:hidden}
+.fill{height:100%;width:100%;background:linear-gradient(90deg,#8b68ff,#d0a7ff);transition:width .2s}
+.upgrade{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#30295b;border:1px solid #6654a8;color:#fff;border-radius:13px;padding:13px;margin-top:9px;font:inherit;cursor:pointer}
+.upgrade:disabled{opacity:.45;cursor:not-allowed}
+.upgrade strong{color:var(--gold)}
+.small{font-size:12px;color:var(--muted)}
+.reset{display:block;margin:18px auto 0;border:0;background:transparent;color:#aaa4c9;text-decoration:underline;font-size:12px;padding:8px}
+.note{text-align:center;color:#928cae;font-size:11px;line-height:1.5;margin:16px 8px}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#32265e;border:1px solid #8b68ff;padding:9px 15px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<main>
+<header><h1>👑 TAP<span>KING</span></h1><div class="sub">Натискай • Заробляй • Покращуй</div></header>
+<section class="balance">
+ <div class="label">ТВІЙ БАЛАНС</div><div class="amount" id="coins">0 🪙</div>
+ <div class="stats"><span>За клік: <b id="perTap">1</b></span><span>Рівень: <b id="level">1</b></span></div>
+</section>
+<div class="tap-area">
+ <button class="tap" id="tap" aria-label="Тапнути">👑</button>
+ <div class="hint">Натискай на корону, щоб отримувати монети</div>
+</div>
+<section class="panel">
+ <div class="energy-row"><b>⚡ Енергія</b><span id="energyText">1000 / 1000</span></div>
+ <div class="bar"><div class="fill" id="energyFill"></div></div>
+ <div class="small" style="margin-top:8px">Енергія відновлюється автоматично.</div>
+</section>
+<section class="panel">
+ <h2>⬆️ Покращення кліку</h2>
+ <div class="small">Кожне покращення збільшує кількість монет за тап.</div>
+ <button class="upgrade" id="upgrade"><span>Покращити клік<br><span class="small">+1 монета за натискання</span></span><strong id="price">100 🪙</strong></button>
+</section>
+<button class="reset" id="reset">Скинути прогрес</button>
+<div class="note">Демо-гра зберігає прогрес у цьому браузері на цьому пристрої. Це ще не підключений Telegram-бот: для спільного рейтингу та синхронізації потрібен сервер.</div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const KEY='tapking_demo_v1';
+const defaults={coins:0,perTap:1,level:1,energy:1000,last:Date.now()};
+let s={...defaults};
+try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved)s={...defaults,...saved};}catch(e){}
+function price(){return Math.floor(100*Math.pow(1.85,s.level-1));}
+function save(){s.last=Date.now();localStorage.setItem(KEY,JSON.stringify(s));}
+function regen(){const now=Date.now();const elapsed=Math.max(0,now-(s.last||now));s.energy=Math.min(1000,s.energy+Math.floor(elapsed/1200));s.last=now;}
+function render(){regen();document.getElementById('coins').textContent=Math.floor(s.coins).toLocaleString('uk-UA')+' 🪙';document.getElementById('perTap').textContent=s.perTap;document.getElementById('level').textContent=s.level;document.getElementById('energyText').textContent=Math.floor(s.energy)+' / 1000';document.getElementById('energyFill').style.width=(s.energy/10)+'%';document.getElementById('price').textContent=price().toLocaleString('uk-UA')+' 🪙';document.getElementById('upgrade').disabled=s.coins<price();save();}
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1300);}
+document.getElementById('tap').addEventListener('click',()=>{regen();if(s.energy<1){toast('⚡ Немає енергії');return;}s.energy-=1;s.coins+=s.perTap;render();});
+document.getElementById('upgrade').addEventListener('click',()=>{const p=price();if(s.coins<p)return;s.coins-=p;s.level++;s.perTap++;render();toast('Покращення придбано! ⬆️');});
+document.getElementById('reset').addEventListener('click',()=>{if(confirm('Скинути весь прогрес?')){s={...defaults,last:Date.now()};render();toast('Прогрес скинуто');}});
+render();setInterval(render,1000);
+</script>
+</body>
+</html>
